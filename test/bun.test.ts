@@ -90,3 +90,17 @@ it('refuses to overwrite an inline registry object', async () => {
   await expect(setBunRegistry(registries.npm.registry)).rejects.toThrow('Expected a string')
   expect(await fs.readFile(globalFile, 'utf8')).toBe(original)
 })
+
+it.each([
+  ['[install]', '"registry"'],
+  ['["install"]', '\'registry\''],
+  ['[\'install\']', 'registry'],
+])('updates %s %s without duplicating a TOML key', async (header, key) => {
+  const original = `${header} # packages\n  ${key} = "https://registry.npmmirror.com/" # mirror\n`
+  await fs.writeFile(localFile, original)
+  expect(await brm('ls')).toContain('* taobao ')
+  await brm('use', 'npm', '--local')
+  expect(await fs.readFile(localFile, 'utf8')).toBe(
+    original.replace('https://registry.npmmirror.com/', registries.npm.registry),
+  )
+})

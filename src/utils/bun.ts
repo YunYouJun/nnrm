@@ -27,16 +27,16 @@ async function readBunfig(file: string) {
 function parseBunfig(text: string) {
   const newline = text.includes('\r\n') ? '\r\n' : '\n'
   const lines = text.split(newline)
-  const section = lines.findIndex(line => /^\s*\[\s*install\s*\]\s*(?:#.*)?$/.test(line))
+  const section = lines.findIndex(line => /^\s*\[\s*(?:install|"install"|'install')\s*\]\s*(?:#.*)?$/.test(line))
   if (section !== -1) {
     for (let i = section + 1; i < lines.length; i++) {
       const line = lines[i]
       if (/^\s*\[/.test(line))
         break
-      if (!/^\s*registry\s*=/.test(line))
+      if (!/^\s*(?:registry|"registry"|'registry')\s*=/.test(line))
         continue
 
-      const match = line.match(/^(\s*registry\s*=\s*)("(?:[^"\\]|\\.)*"|'[^']*')(\s*(?:#.*)?)$/)
+      const match = line.match(/^(\s*(?:registry|"registry"|'registry')\s*=\s*)("(?:[^"\\]|\\.)*"|'[^']*')(\s*(?:#.*)?)$/)
       if (!match)
         throw new Error('Expected a string for [install] registry in bunfig.toml')
 
