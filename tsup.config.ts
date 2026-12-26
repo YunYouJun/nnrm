@@ -3,6 +3,7 @@ import { defineConfig } from 'tsup'
 export default defineConfig(options => ({
   entry: [
     'src/index.ts',
+    'src/brm.ts',
     'src/prm.ts',
     'src/yrm.ts',
   ],

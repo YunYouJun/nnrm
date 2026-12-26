@@ -10,6 +10,7 @@ import pkg from '../../package.json'
 
 // init default and custom registries
 import defaultRegistries from '../../registries.json'
+import { getBunRegistry, setBunRegistry } from './bun'
 import { dashLine, ensureSuffix } from './common'
 import {
   addCustomRegistry,
@@ -20,13 +21,9 @@ import {
 export * from './common'
 export * from './registries'
 
-// init default and custom registries
-
-const cli = cac()
-
 // init in main
 export const store: {
-  pkgManager: 'npm' | 'yarn' | 'pnpm' | string
+  pkgManager: 'npm' | 'yarn' | 'pnpm' | 'bun' | string
   registries: Record<string, any>
 } = {
   pkgManager: 'npm',
@@ -75,18 +72,23 @@ export async function listRegistries() {
   return list
 }
 
-export async function getCurrentRegistry(pkgManager = 'npm') {
-  let registry = ''
+async function readRegistry(pkgManager: string) {
+  if (pkgManager === 'bun')
+    return getBunRegistry()
+
   try {
     const { stdout = '' } = await $`${pkgManager} config get registry`
-    registry = stdout.trim()
+    return stdout.trim()
   }
   catch {
     // for yarn v3
     const { stdout = '' } = await $`${pkgManager} config get npmRegistryServer`
-    registry = stdout.trim()
+    return stdout.trim()
   }
+}
 
+export async function getCurrentRegistry(pkgManager = 'npm') {
+  const registry = await readRegistry(pkgManager)
   for (const name in store.registries) {
     if (store.registries[name].registry === ensureSuffix('/', registry))
       return name
@@ -97,11 +99,14 @@ export async function getCurrentRegistry(pkgManager = 'npm') {
 /**
  * https://docs.npmjs.com/cli/v7/commands/npm-config
  */
-export async function setCurrentRegistry(name: string, pkgManager = 'npm') {
-  if (!store.registries[name]) {
+export async function setCurrentRegistry(name: string, pkgManager = 'npm', local = false) {
+  if (!store.registries[name]?.registry) {
     console.log(`\n  ${red('Unknown')} registry: ${yellow(name)}`)
     return
   }
+
+  if (pkgManager === 'bun')
+    return setBunRegistry(store.registries[name].registry, local)
 
   await $`${pkgManager} config set registry ${store.registries[name].registry}`
 }
@@ -147,27 +152,29 @@ async function onLs() {
 }
 
 /**
- * @param pkgManager npm|yarn
+ * @param pkgManager npm|yarn|pnpm|bun
  */
 export async function main(pkgManager = 'npm') {
   // init
   store.registries = await getAllRegistries()
   store.pkgManager = pkgManager
 
-  cli.command('ls', 'List all the registries').action(onLs)
+  const isBun = pkgManager === 'bun'
+  const cli = cac(isBun ? 'brm' : undefined)
+  cli.command('ls', isBun ? 'List registries and mark the current Bun registry' : 'List all the registries').action(onLs)
 
   cli
-    .command('use [registry]', 'Change registry')
-    .option('-l, --local', 'set \'.npmrc\' for local')
+    .command('use [registry]', isBun ? 'Change Bun registry in .bunfig.toml' : 'Change registry')
+    .option('-l, --local', isBun ? 'Set registry in ./bunfig.toml' : 'set \'.npmrc\' for local')
     .action(async (registry, options) => {
       if (!registry) {
         console.log(
-          `\n  nnrm use <registry>\n  Example: ${yellow(
-            'nnrm use taobao',
+          `\n  ${isBun ? 'brm' : 'nnrm'} use <registry>\n  Example: ${yellow(
+            isBun ? 'brm use taobao' : 'nnrm use taobao',
           )}\n`,
         )
       }
-      else if (options.l || options.local) {
+      else if (!isBun && options.local) {
         const registryText = `registry=${store.registries[registry].registry}`
         if (existsSync('.npmrc')) {
           const content = await fs.readFile('.npmrc', 'utf-8')
@@ -182,7 +189,7 @@ export async function main(pkgManager = 'npm') {
         }
       }
       else {
-        await setCurrentRegistry(registry, pkgManager)
+        await setCurrentRegistry(registry, pkgManager, options.local)
         await listRegistries()
       }
     })

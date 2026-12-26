@@ -23,6 +23,7 @@
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "bin": {
+    "brm": "dist/brm.js",
     "nnrm": "dist/index.js",
     "nrm": "dist/index.js",
     "nyrm": "dist/yrm.js",

@@ -37,6 +37,7 @@ pnpm add -g nnrm
 - `nnrm` & `nrm`: npm
 - `nyrm` & `yrm`: yarn（v1-v3）
 - `prm`: pnpm
+- `brm`: Bun
 
 ```sh
 nnrm ls
@@ -83,6 +84,18 @@ Usage:
 Options:
   -l, --local    set '.npmrc' for local
 ```
+
+### Bun
+
+```sh
+brm ls
+brm use taobao
+brm use npm --local
+```
+
+`brm use` 默认修改 `~/.bunfig.toml`。若 `XDG_CONFIG_HOME` 为绝对路径，则修改 `$XDG_CONFIG_HOME/.bunfig.toml`。使用 `-l` 或 `--local` 修改当前目录的 `bunfig.toml`。
+
+`brm ls` 优先读取本地 `[install]` 下的 `registry` 字符串，其次读取全局配置，均未设置时标记 npm。它不读取 `.npmrc` 或环境变量中的源。
 
 ### 添加/删除自定义源
 

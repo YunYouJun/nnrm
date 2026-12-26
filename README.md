@@ -36,6 +36,7 @@ These commands are used to toggle the corresponding registry.
 - `nnrm` & `nrm`: npm
 - `nyrm` & `yrm`: yarn(v1-v3)
 - `prm`: pnpm
+- `brm`: Bun
 
 ```sh
 nnrm ls
@@ -82,6 +83,18 @@ Usage:
 Options:
   -l, --local    set '.npmrc' for local
 ```
+
+### Bun
+
+```sh
+brm ls
+brm use taobao
+brm use npm --local
+```
+
+`brm use` writes to `~/.bunfig.toml` by default, or `$XDG_CONFIG_HOME/.bunfig.toml` when `XDG_CONFIG_HOME` is an absolute path. Use `-l` or `--local` to edit `bunfig.toml` in the current directory.
+
+`brm ls` checks the `registry` string under `[install]` in the local file first, then the global file. It marks npm if neither sets a registry. It ignores registry overrides from `.npmrc` and environment variables.
 
 ### Add/Remove custom registry
 
