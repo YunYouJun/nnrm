@@ -36,6 +36,20 @@ it('defaults to npm and toggles the global Bun registry', async () => {
   expect(await brm('ls')).toContain('* npm ')
 })
 
+it('ignores a project .npmrc when listing Bun registries', async () => {
+  const project = path.join(cwd, 'project')
+  await fs.mkdir(project)
+  await fs.writeFile(path.join(project, '.npmrc'), `registry=${registries.yarn.registry}\n`)
+  await fs.writeFile(globalFile, `[install]\nregistry = "${registries.taobao.registry}"\n`)
+  const { stdout } = await execa('node', [path.resolve('dist/brm.js'), 'ls'], {
+    cwd: project,
+    env: { HOME: cwd, USERPROFILE: cwd, XDG_CONFIG_HOME: '', NO_COLOR: '1' },
+  })
+  expect(stdout).toContain('* taobao ')
+  expect(stdout).not.toContain('* yarn ')
+  expect(stdout).not.toContain('(global)')
+})
+
 it('reads a quoted URL without trailing slash and preserves comments and other tables', async () => {
   const original = [
     '# config',

@@ -128,6 +128,7 @@ It will be recorded in your `~/.nnrm/registries.json`.
 - Asynchronously display source speed test results
 - Colorful console info
 - Automatically display the registry list after each modification, and mark the current registry
+  - For npm, pnpm and Yarn, `(local)` shows the current directory's `.npmrc` registry and `(global)` shows the package manager's registry outside the project. Matching values share one `(global, local)` marker. Without a local registry, only the current registry is marked.
 
 ## FAQ
 

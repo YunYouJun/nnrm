@@ -133,6 +133,7 @@ nnrm 相比 nrm 的改进之处：
 - 异步地显示源测速结果
 - 彩色的输出结果
 - 每次修改后自动显示 registry 列表，并标记当前 registry
+  - 对于 npm、pnpm 和 Yarn，`(local)` 表示当前目录 `.npmrc` 中配置的源，`(global)` 表示项目外包管理器使用的源。两者相同时合并标记为 `(global, local)`。未设置本地源时只标记当前源。
 
 ## FAQ
 
