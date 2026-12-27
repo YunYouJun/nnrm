@@ -13,6 +13,7 @@ import pkg from '../../package.json'
 
 // init default and custom registries
 import defaultRegistries from '../../registries.json'
+import { getBunRegistry, setBunRegistry } from './bun'
 import { dashLine, ensureSuffix } from './common'
 import {
   addCustomRegistry,
@@ -23,13 +24,9 @@ import {
 export * from './common'
 export * from './registries'
 
-// init default and custom registries
-
-const cli = cac()
-
 // init in main
 export const store: {
-  pkgManager: 'npm' | 'yarn' | 'pnpm' | string
+  pkgManager: 'npm' | 'yarn' | 'pnpm' | 'bun' | string
   registries: Record<string, any>
 } = {
   pkgManager: 'npm',
@@ -46,7 +43,7 @@ export async function getAllRegistries() {
 
 export async function getRegistriesList() {
   let list = ''
-  const localRegistry = await getLocalRegistry()
+  const localRegistry = store.pkgManager === 'bun' ? undefined : await getLocalRegistry()
   // when local `.npmrc` sets registry, `config get` returns it, so read global separately
   const currentRegistry = localRegistry
     ? await getGlobalRegistry(store.pkgManager)
@@ -111,21 +108,43 @@ export function getRegistryName(registry: string) {
   return registry
 }
 
-/**
- * registry set by `registry=` in `.npmrc` of current directory
- */
+// The last unscoped assignment wins. Keep comments and unrelated settings intact.
+async function readNpmrc(file: string) {
+  const text = existsSync(file) ? await fs.readFile(file, 'utf8') : ''
+  const newline = text.includes('\r\n') ? '\r\n' : '\n'
+  const lines = text.split(newline)
+  for (let index = lines.length - 1; index >= 0; index--) {
+    const match = lines[index].match(/^(\s*registry\s*=\s*)("[^"]*"|'[^']*'|[^\s;#]*)/)
+    if (match) {
+      const [assignment, prefix, value] = match
+      const suffix = lines[index].slice(assignment.length)
+      const registry = /^['"]/.test(value) ? value.slice(1, -1) : value
+      return { lines, newline, entry: { index, prefix, registry, suffix } }
+    }
+  }
+  return { lines, newline }
+}
+
 export async function getLocalRegistry(dir = process.cwd()) {
   // `~/.npmrc` is the global config
   if (path.resolve(dir) === os.homedir())
     return
 
-  const npmrc = path.resolve(dir, '.npmrc')
-  if (!existsSync(npmrc))
-    return
+  const { entry } = await readNpmrc(path.resolve(dir, '.npmrc'))
+  return entry?.registry ? getRegistryName(entry.registry) : undefined
+}
 
-  const content = await fs.readFile(npmrc, 'utf-8')
-  const match = content.match(/^\s*registry\s*=\s*(\S+)\s*$/m)
-  return match ? getRegistryName(match[1]) : undefined
+async function setLocalRegistry(url: string) {
+  const { lines, newline, entry } = await readNpmrc('.npmrc')
+  if (entry) {
+    lines[entry.index] = entry.prefix + url + entry.suffix
+  }
+  else {
+    if (!lines[lines.length - 1])
+      lines.pop()
+    lines.push(`registry=${url}`, '')
+  }
+  await fs.writeFile('.npmrc', lines.join(newline))
 }
 
 /**
@@ -136,6 +155,9 @@ export async function getGlobalRegistry(pkgManager = 'npm') {
 }
 
 export async function getCurrentRegistry(pkgManager = 'npm', cwd?: string) {
+  if (pkgManager === 'bun')
+    return getRegistryName(await getBunRegistry())
+
   const $$ = cwd ? $({ cwd }) : $
   let registry = ''
   try {
@@ -154,13 +176,29 @@ export async function getCurrentRegistry(pkgManager = 'npm', cwd?: string) {
 /**
  * https://docs.npmjs.com/cli/v7/commands/npm-config
  */
-export async function setCurrentRegistry(name: string, pkgManager = 'npm') {
-  if (!store.registries[name]) {
+export async function setCurrentRegistry(name: string, pkgManager = 'npm', local = false) {
+  const url = store.registries[name]?.registry
+  if (!url) {
     console.log(`\n  ${red('Unknown')} registry: ${yellow(name)}`)
     return
   }
 
-  await $`${pkgManager} config set registry ${store.registries[name].registry}`
+  if (pkgManager === 'bun')
+    return setBunRegistry(url, local)
+
+  if (local)
+    return setLocalRegistry(url)
+
+  if (pkgManager === 'yarn') {
+    // Modern Yarn writes project settings by default. Keep global changes in HOME.
+    const { stdout } = await $`yarn --version`
+    if (Number.parseInt(stdout) >= 2) {
+      await $`yarn config set npmRegistryServer ${url} --home`
+      return
+    }
+  }
+
+  await $`${pkgManager} config set registry ${url}`
 }
 
 /**
@@ -204,44 +242,30 @@ async function onLs() {
 }
 
 /**
- * @param pkgManager npm|yarn
+ * @param pkgManager npm|yarn|pnpm|bun
  */
 export async function main(pkgManager = 'npm') {
   // init
   store.registries = await getAllRegistries()
   store.pkgManager = pkgManager
 
-  cli.command('ls', 'List all the registries').action(onLs)
+  const isBun = pkgManager === 'bun'
+  const cli = cac(isBun ? 'brm' : undefined)
+  cli.command('ls', isBun ? 'List registries and mark the current Bun registry' : 'List all the registries').action(onLs)
 
   cli
-    .command('use [registry]', 'Change registry')
-    .option('-l, --local', 'set \'.npmrc\' for local')
+    .command('use [registry]', isBun ? 'Change Bun registry in .bunfig.toml' : 'Change registry')
+    .option('-l, --local', isBun ? 'Set registry in ./bunfig.toml' : 'set \'.npmrc\' for local')
     .action(async (registry, options) => {
       if (!registry) {
         console.log(
-          `\n  nnrm use <registry>\n  Example: ${yellow(
-            'nnrm use taobao',
+          `\n  ${isBun ? 'brm' : 'nnrm'} use <registry>\n  Example: ${yellow(
+            isBun ? 'brm use taobao' : 'nnrm use taobao',
           )}\n`,
         )
       }
-      else if (options.l || options.local) {
-        const registryText = `registry=${store.registries[registry].registry}`
-        if (existsSync('.npmrc')) {
-          const content = await fs.readFile('.npmrc', 'utf-8')
-          await fs.writeFile(
-            '.npmrc',
-            /^registry=.*/m.test(content)
-              ? content.replace(/^registry=.*/gm, registryText)
-              : `${content.replace(/\n*$/, '\n')}${registryText}\n`,
-          )
-        }
-        else {
-          await fs.writeFile('.npmrc', registryText)
-        }
-        await listRegistries()
-      }
       else {
-        await setCurrentRegistry(registry, pkgManager)
+        await setCurrentRegistry(registry, pkgManager, options.local)
         await listRegistries()
       }
     })

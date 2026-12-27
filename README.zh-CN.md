@@ -37,6 +37,7 @@ pnpm add -g nnrm
 - `nnrm` & `nrm`: npm
 - `nyrm` & `yrm`: yarn（v1-v3）
 - `prm`: pnpm
+- `brm`: Bun
 
 ```sh
 nnrm ls
@@ -84,6 +85,18 @@ Options:
   -l, --local    set '.npmrc' for local
 ```
 
+### Bun
+
+```sh
+brm ls
+brm use taobao
+brm use npm --local
+```
+
+`brm use` 默认修改 `~/.bunfig.toml`。若 `XDG_CONFIG_HOME` 为绝对路径，则修改 `$XDG_CONFIG_HOME/.bunfig.toml`。使用 `-l` 或 `--local` 修改当前目录的 `bunfig.toml`。
+
+`brm ls` 优先读取本地 `[install]` 下的 `registry` 字符串，其次读取全局配置，均未设置时标记 npm。它不读取 `.npmrc` 或环境变量中的源。
+
 ### 添加/删除自定义源
 
 ```sh
@@ -120,7 +133,7 @@ nnrm 相比 nrm 的改进之处：
 - 异步地显示源测速结果
 - 彩色的输出结果
 - 每次修改后自动显示 registry 列表，并标记当前 registry
-  - 当前目录的 `.npmrc` 设置了 `registry` 时，分别以 `(global)` 和 `(local)` 标记全局与本地 registry
+  - 对于 npm、pnpm 和 Yarn，`(local)` 表示当前目录 `.npmrc` 中配置的源，`(global)` 表示项目外包管理器使用的源。两者相同时合并标记为 `(global, local)`。未设置本地源时只标记当前源。
 
 ## FAQ
 
